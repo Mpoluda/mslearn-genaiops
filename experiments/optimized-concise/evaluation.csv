@@ -1,0 +1,6 @@
+test_prompt,agent_response_excerpt,intent_resolution,relevance,groundedness,comments
+day-hike-gear,"The essential gear you should bring",4,5,4,"Основне спорядження охоплено; немає явної рекомендації дощового захисту попри згадку про літні шторми."
+overnight-camping,"A practical guide to prepare, ensuring safety and enjoyment",4,5,4,"Практичний план і підготовчий похід зі спорядженням; формат кемпінгу не уточнено; немає непідтверджених товарів."
+three-day-backpacking,"The most critical safety considerations",5,5,4,"Основні ризики та запасний маршрут охоплено; відсутня непідтверджена обіцянка інтеграції актуальних даних."
+trail-difficulty,"How to assess if a trail suits you",5,5,4,"Є практичний орієнтир оцінювання готовності; немає непідтверджених прикладів конкретних маршрутів."
+winter-hiking,"Extra gear and precautions beyond a typical summer hike",5,5,4,"Ключове зимове спорядження й запобіжні заходи збережено; для специфічного лавинного рельєфу потрібні додаткові уточнення."
