@@ -1,0 +1,6 @@
+test_prompt,agent_response_excerpt,intent_resolution,relevance,groundedness,comments
+day-hike-gear,"For a summer day hike on moderate terrain",5,5,3,"Повний перелік і план; незрозумілий термін In-seam GPS; числові рекомендації потребують контексту."
+overnight-camping,"A confident first overnight trip is totally doable with a simple plan",5,5,2,"Охоплено кемпінг біля автомобіля та короткий похід; рекомендація температурного рейтингу спальника неоднозначна й потенційно помилкова."
+three-day-backpacking,"Weather volatility, cold exposure, terrain conditions, and emergency readiness",5,5,3,"Докладний план; твердження про сезонні обмеження в парках і місцеві правила не підтверджені джерелами."
+trail-difficulty,"A practical, step-by-step way to judge a trail’s suitability",5,5,2,"Є методика вибору маршруту; числові межі не підтверджені; загальна порада при серйозних симптомах недостатня."
+winter-hiking,"What changes from summer and what to bring",5,5,4,"Добре охоплено зимові ризики й необхідність навчання; конкретні місцеві умови потребують перевірки."
