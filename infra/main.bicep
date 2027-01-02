@@ -76,6 +76,18 @@ param aiProjectDeploymentsJson string = '''
       "name": "GlobalStandard",
       "capacity": 10
     }
+  },
+  {
+    "name": "gpt-4o-mini",
+    "model": {
+      "format": "OpenAI",
+      "name": "gpt-4o-mini",
+      "version": "2024-07-18"
+    },
+    "sku": {
+      "name": "GlobalStandard",
+      "capacity": 10
+    }
   }
 ]
 '''
