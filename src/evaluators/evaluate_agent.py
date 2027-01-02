@@ -10,6 +10,8 @@ Runs the full evaluation pipeline:
 Evaluates: Intent Resolution, Relevance, and Groundedness
 """
 
+import json
+import math
 import os
 import sys
 import time
@@ -27,17 +29,29 @@ from openai.types.evals.create_eval_jsonl_run_data_source_param import (
 # Configuration
 # ---------------------------------------------------------------------------
 
-load_dotenv()  # reads variables from the .env file in your project root
+REPO_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(REPO_ROOT / ".env")
 
 endpoint              = os.environ.get("AZURE_AI_PROJECT_ENDPOINT")
-model_deployment_name = os.environ.get("MODEL_NAME", "gpt-5.1")
-dataset_name          = "trail-guide-evaluation-dataset"
-dataset_version       = "1"
+model_deployment_name = os.environ.get("MODEL_NAME", "gpt-4.1-mini")
+dataset_name = os.environ.get("EVALUATION_DATASET_NAME", "trail-guide-evaluation-dataset")
+dataset_version = os.environ.get("EVALUATION_DATASET_VERSION", "1")
 
-# The script writes a plain-text summary here when it finishes.
-# This file is committed to the branch so the GitHub Actions workflow
-# can read it and post results as a PR comment — no re-running needed.
-RESULTS_FILE = Path("evaluation_results.txt")
+def repository_path(value: str) -> Path:
+    """Resolve relative paths from the repository root."""
+    path = Path(value)
+    return path if path.is_absolute() else REPO_ROOT / path
+
+
+DATASET_FILE = repository_path(
+    os.environ.get("EVALUATION_DATASET_FILE", "data/trail_guide_evaluation_dataset.jsonl")
+)
+RESULTS_FILE = repository_path(
+    os.environ.get("EVALUATION_RESULTS_FILE", "evaluation_results.txt")
+)
+RAW_RESULTS_FILE = RESULTS_FILE.with_suffix(".json")
+RUN_STATE_FILE = RESULTS_FILE.with_name(f"{RESULTS_FILE.stem}-run.json")
+SUMMARY_WRITTEN = False
 
 if not endpoint:
     print("ERROR: AZURE_AI_PROJECT_ENDPOINT is not set.")
@@ -84,11 +98,7 @@ def upload_dataset() -> str:
     """
     section("Step 1: Uploading evaluation dataset")
 
-    dataset_path = (
-        Path(__file__).parent.parent.parent
-        / "data"
-        / "trail_guide_evaluation_dataset.jsonl"
-    )
+    dataset_path = DATASET_FILE
 
     if not dataset_path.exists():
         raise FileNotFoundError(
@@ -96,7 +106,22 @@ def upload_dataset() -> str:
             "Make sure you are running the script from the repository root."
         )
 
-    print(f"\nDataset: {dataset_path.name}")
+    record_count = 0
+    with dataset_path.open(encoding="utf-8") as dataset_file:
+        for line_number, line in enumerate(dataset_file, start=1):
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            if not isinstance(record, dict) or any(
+                not isinstance(record.get(field), str)
+                for field in ("query", "response", "ground_truth")
+            ):
+                raise ValueError(f"Invalid dataset record on line {line_number}.")
+            record_count += 1
+    if record_count == 0:
+        raise ValueError("Evaluation dataset is empty.")
+
+    print(f"\nDataset: {dataset_path.name} ({record_count} records)")
     print("Uploading...")
 
     try:
@@ -196,7 +221,7 @@ def create_evaluation_definition():
 
     print("\nCreating evaluation...")
     eval_object = client.evals.create(
-        name="Trail Guide Quality Evaluation",
+        name=f"Trail Guide Quality Evaluation - {dataset_name}",
         data_source_config=data_source_config,
         testing_criteria=testing_criteria,
     )
@@ -221,7 +246,7 @@ def run_evaluation(eval_object, data_id):
 
     eval_run = client.evals.runs.create(
         eval_id=eval_object.id,
-        name="trail-guide-baseline-eval",
+        name=f"{dataset_name}-eval",
         data_source=CreateEvalJSONLRunDataSourceParam(
             type="jsonl",
             source=SourceFileID(
@@ -234,7 +259,18 @@ def run_evaluation(eval_object, data_id):
     print(f"\n✓ Evaluation run started")
     print(f"  Run ID: {eval_run.id}")
     print(f"  Status: {eval_run.status}")
-    print(f"\nThis may take 15-60+ minutes for 89 items depending on capacity and quota...")
+    state = {
+        "eval_id": eval_object.id,
+        "run_id": eval_run.id,
+        "dataset_name": dataset_name,
+        "dataset_version": dataset_version,
+        "dataset_file": str(DATASET_FILE),
+        "judge_model": model_deployment_name,
+    }
+    RUN_STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"  Run identifiers saved to: {RUN_STATE_FILE}")
+    print("\nProcessing time depends on dataset size, capacity, and quota.")
+    print("Keep the terminal open. If interrupted, retain the saved run identifiers.")
     return eval_run
 
 
@@ -263,11 +299,11 @@ def poll_for_results(eval_object, eval_run):
         if run.status == "completed":
             print(f"\n\n✓ Evaluation completed in {elapsed} seconds")
             break
-        elif run.status == "failed":
+        elif run.status in {"failed", "canceled", "cancelled"}:
             # Raise so main() catches it, writes RESULTS_FILE, then exits
             error_detail = getattr(run, "error", None) or "No additional details available."
             raise RuntimeError(
-                f"Evaluation run failed after {elapsed}s.\n"
+                f"Evaluation run ended with status {run.status} after {elapsed}s.\n"
                 f"  Eval ID : {eval_object.id}\n"
                 f"  Run ID  : {eval_run.id}\n"
                 f"  Error   : {error_detail}\n"
@@ -297,6 +333,7 @@ def retrieve_and_display_results(eval_object, run):
 
     Returns the raw list of output items for any further inspection.
     """
+    global SUMMARY_WRITTEN
     section("Step 5: Retrieving results")
 
     print(f"\nEvaluation Summary")
@@ -309,20 +346,63 @@ def retrieve_and_display_results(eval_object, run):
         )
     )
 
-    # Separate items by status so we can report errors alongside scores
-    errored_items = [
-        item for item in output_items
-        if getattr(item, "status", None) == "error"
+    # Persist every item, including evaluator reasoning, before aggregation.
+    raw_items = [
+        item if isinstance(item, dict) else item.model_dump(mode="json")
+        for item in output_items
     ]
-    scored_items = [
-        item for item in output_items
-        if getattr(item, "status", None) != "error"
-    ]
+    RAW_RESULTS_FILE.write_text(
+        json.dumps(
+            {
+                "eval_id": eval_object.id,
+                "run_id": run.id,
+                "dataset_name": dataset_name,
+                "dataset_version": dataset_version,
+                "judge_model": model_deployment_name,
+                "report_url": getattr(run, "report_url", None),
+                "items": raw_items,
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print(f"  Detailed results saved to: {RAW_RESULTS_FILE}")
 
+    def valid_results(item):
+        valid = {}
+        for result in getattr(item, "results", None) or []:
+            if isinstance(result, dict):
+                metric = result.get("metric") or result.get("name")
+                value = result.get("score")
+                status = result.get("status")
+            else:
+                metric = getattr(result, "metric", None) or getattr(result, "name", None)
+                value = getattr(result, "score", None)
+                status = getattr(result, "status", None)
+            if (
+                metric in {"intent_resolution", "relevance", "groundedness"}
+                and status not in {"error", "failed", "canceled", "cancelled"}
+                and isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and math.isfinite(value)
+                and 1 <= value <= 5
+            ):
+                valid[metric] = float(value)
+        return valid
+
+    valid_by_item = [valid_results(item) for item in output_items]
+    scored_items = [
+        item for item, values in zip(output_items, valid_by_item)
+        if len(values) == 3 and getattr(item, "status", None) not in {"error", "failed"}
+    ]
+    errored_items = [
+        item for item, values in zip(output_items, valid_by_item)
+        if len(values) != 3 or getattr(item, "status", None) in {"error", "failed"}
+    ]
     if errored_items:
-        print(f"\n  ⚠ {len(errored_items)} item(s) errored during evaluation.")
-        print(f"    First error: {getattr(errored_items[0], 'error', 'details unavailable')}")
-        print(f"    Open Azure AI Foundry portal > Evaluations to inspect all failed items.")
+        print(f"\\n  {len(errored_items)} item(s) lack a complete set of valid scores.")
+        print("  Inspect individual evaluator errors in the detailed JSON.")
 
     # Collect individual scores grouped by metric name
     scores: dict[str, list[float]] = {
@@ -331,19 +411,10 @@ def retrieve_and_display_results(eval_object, run):
         "groundedness":      [],
     }
 
-    for item in scored_items:
-        # The Evals API returns one entry per evaluator in item.results, each
-        # carrying 'metric' (or 'name') and a numeric 'score'. Entries may come
-        # back as dicts or as model objects depending on SDK version.
-        for result in (getattr(item, "results", None) or []):
-            if isinstance(result, dict):
-                metric = result.get("metric") or result.get("name")
-                value = result.get("score")
-            else:
-                metric = getattr(result, "metric", None) or getattr(result, "name", None)
-                value = getattr(result, "score", None)
-            if metric in scores and value is not None:
-                scores[metric].append(float(value))
+    # Keep valid scores from partially evaluated items in metric aggregates.
+    for values in valid_by_item:
+        for metric, value in values.items():
+            scores[metric].append(value)
 
     # --- Build summary text (printed to console and written to file) ---
     # Everything written to `lines` ends up both on screen and in the file,
@@ -361,9 +432,11 @@ def retrieve_and_display_results(eval_object, run):
         "=" * 80,
         f"\n  Eval ID      : {eval_object.id}",
         f"  Run ID       : {run.id}",
+        f"  Dataset      : {dataset_name} (v{dataset_version})",
+        f"  Judge model  : {model_deployment_name}",
         f"  Total items  : {len(output_items)}",
-        f"  Errored items: {len(errored_items)}",
-        f"  Scored items : {len(scored_items)}",
+        f"  Incomplete items: {len(errored_items)}",
+        f"  Fully scored items: {len(scored_items)}",
         "\nAverage Scores (1-5 scale, threshold: 3)",
     ]
 
@@ -377,33 +450,51 @@ def retrieve_and_display_results(eval_object, run):
             avg  = sum(values) / len(values)
             rate = sum(1 for v in values if v >= 3) / len(values) * 100
             lines.append(f"  {label}: {avg:.2f} (n={len(values)})")
+            coverage = len(values) / len(output_items) * 100 if output_items else 0
+            lines.append(f"    Coverage: {len(values)}/{len(output_items)} ({coverage:.1f}%)")
             pass_lines.append(f"  {label}: {rate:.1f}%")
 
     if not any_scores:
         # Scores missing — the evaluation may have completed but returned no
-        # evaluator_outputs. Open the Report URL above to inspect in the portal.
+        # results. Open the Foundry evaluation to inspect the run.
         lines.append("  No scores returned — open Azure AI Foundry portal > Evaluations for details.")
         pass_lines.append("  No scores returned.")
 
     lines.extend(pass_lines)
+    report_url = getattr(run, "report_url", None)
+    if report_url:
+        lines.append(f"\nReport URL: {report_url}")
     summary = "\n".join(lines)
 
     print(summary)
 
-    # Write to file so the GitHub Actions 'comment' job can read it directly
+    # Save the summary for local review and GitHub Actions.
     RESULTS_FILE.write_text(summary, encoding="utf-8")
+    SUMMARY_WRITTEN = True
     print(f"\n  Results saved to {RESULTS_FILE}")
-    print(f"  Commit this file so the GitHub Actions workflow can read it.")
+    print("  Review the summary and detailed JSON before committing results.")
 
     # Emit report_url as a GitHub Actions step output when running in CI
-    report_url = getattr(run, "report_url", None) or (
-        f"{endpoint.rstrip('/')}/evaluations/{eval_object.id}/runs/{run.id}"
-    )
     github_output = os.environ.get("GITHUB_OUTPUT")
-    if github_output:
+    if github_output and report_url:
         with open(github_output, "a", encoding="utf-8") as gh_out:
             gh_out.write(f"report_url={report_url}\n")
         print(f"  GitHub Actions output set: report_url={report_url}")
+
+    expected_items = sum(
+        1 for line in DATASET_FILE.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    )
+    incomplete_metrics = {
+        metric: len(values) for metric, values in scores.items()
+        if len(values) != expected_items
+    }
+    if len(output_items) != expected_items or errored_items or incomplete_metrics:
+        raise RuntimeError(
+            f"Evaluation coverage is incomplete: expected {expected_items} items; "
+            f"fully scored {len(scored_items)}; metric counts {incomplete_metrics}. "
+            f"Inspect {RAW_RESULTS_FILE}. Valid scores and the summary were saved."
+        )
 
     return output_items
 
@@ -414,11 +505,14 @@ def retrieve_and_display_results(eval_object, run):
 
 def main() -> None:
     """Orchestrate the full evaluation pipeline step by step."""
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
     section(" Trail Guide Agent - Cloud Evaluation")
     print(f"\nConfiguration:")
     print(f"  Project: {endpoint}")
     print(f"  Model:   {model_deployment_name}")
     print(f"  Dataset: {dataset_name} (v{dataset_version})")
+    print(f"  File:    {DATASET_FILE}")
+    print(f"  Results: {RESULTS_FILE}")
 
     try:
         data_id     = upload_dataset()                          # Step 1
@@ -442,15 +536,21 @@ def main() -> None:
             f"\nTroubleshooting:\n"
             f"  - Verify AZURE_AI_PROJECT_ENDPOINT in .env file\n"
             f"  - Check Azure credentials: az login\n"
-            f"  - Ensure GPT-5.1 model is deployed and accessible\n"
+            f"  - Ensure judge deployment {model_deployment_name} exists and is accessible\n"
             f"  - Ensure the caller has Foundry User access at the AI account scope\n"
             f"  - If you just ran azd up, wait 1-2 minutes for role propagation and retry once\n"
         )
         print(error_message)
         # Write the error to the results file so it's never left empty
-        RESULTS_FILE.write_text(error_message, encoding="utf-8")
+        if SUMMARY_WRITTEN:
+            with RESULTS_FILE.open("a", encoding="utf-8") as results_file:
+                results_file.write("\n\n" + error_message)
+        else:
+            RESULTS_FILE.write_text(error_message, encoding="utf-8")
         sys.exit(1)
 
 
 if __name__ == "__main__":
     main()
+
+

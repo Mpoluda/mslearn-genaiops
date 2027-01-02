@@ -1,0 +1,27 @@
+Saved evaluation coverage audit
+Eval ID: eval_cdd36804bc564b928e989ac9a3bf3ddc
+Run ID: evalrun_4627c1001f7c4c89ab81cef11c47ac0c
+Judge model: gpt-4.1-mini
+Total items: 89
+Fully scored items: 82
+Incomplete items: 7
+Missing/invalid metric scores: 8
+
+Metric | Scores | Coverage | Mean | Pass rate among valid scores
+intent_resolution | 87/89 | 97.75% | 5.00 | 100.0%
+  Score distribution: {5.0: 87}
+relevance | 87/89 | 97.75% | 5.00 | 100.0%
+  Score distribution: {5.0: 87}
+groundedness | 85/89 | 95.51% | 4.95 | 100.0%
+  Score distribution: {4.0: 4, 5.0: 81}
+
+Items prepared for retry:
+  Item 4: intent_resolution, groundedness; Should I wear cotton or synthetic fabrics for hiking?
+  Item 17: groundedness; How do I prevent altitude sickness?
+  Item 20: groundedness; What should I do if I get lost on a trail?
+  Item 34: intent_resolution; How do I prevent and treat hot spots on my feet?
+  Item 35: groundedness; What's the difference between internal and external frame backpacks?
+  Item 47: relevance; What's the best way to dry wet gear while camping?
+  Item 54: relevance; How should I pace myself on long-distance hikes?
+
+Retry dataset: data\trail_guide_evaluation_retry.jsonl (7 records)
