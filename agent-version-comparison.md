@@ -101,3 +101,63 @@ Would you like trail options based on your experience level or advice on gear pa
 
 Більш широка та розлога відповідь
 
+## V3
+
+Agent ID: trail-guide:3
+Версія Foundry: 3
+Git tag: v3
+Prompt: v3_instructions.txt
+
+### Відповідь
+
+Great choice! Seattle offers fantastic hiking opportunities with varied terrain and beautiful nature. To give you the best tailored advice, could you share a bit about your hiking experience and fitness level? Also, do you have specific hike types in mind (e.g., day hikes, overnight backpacking, easy trails, challenging ascents)? That way I can customize recommendations for you.
+
+Meanwhile, here are key general points to consider for a weekend hiking trip near Seattle:
+
+Weather:
+
+In late spring and early summer, expect mild temperatures (50-70°F / 10-21°C) but prepare for sudden rain showers.
+Check reliable local forecasts from National Weather Service or apps like AccuWeather within 24 hours before hiking.
+Popular Trails Near Seattle:
+
+Rattlesnake Ledge: Moderate, about 4 miles round trip, great views, beginner-friendly.
+Mount Si: Challenging 8-mile round trip with significant elevation gain, suited for intermediate to advanced hikers.
+Twin Falls: Easy 3.6-mile loop, nice for families and casual hikers.
+Snoqualmie Falls: Short hike, popular for scenic views, suitable for all skill levels.
+Gear Recommendations:
+
+Waterproof hiking boots or sturdy trail shoes
+Layered clothing: moisture-wicking base layer, insulating mid-layer, waterproof outer shell
+Daypack with essentials: water (2 liters or more), snacks, map/GPS, first aid kit, rain jacket
+Trekking poles for steep sections (optional but helpful)
+Safety Protocols:
+
+Inform someone about your itinerary and expected return time.
+Carry a fully charged phone with portable charger; note some areas may have limited signal.
+Be bear-aware and know what to do if you encounter wildlife. Carry bear spray if recommended.
+Stay on marked trails, watch for slippery rocks/mud especially after rain.
+Alternative Plans:
+
+In case of heavy rain or hazardous conditions, consider visiting easily accessible spots like Discovery Park trails or the Burke-Gilman Trail for scenic, safer walks.
+Please share your experience, hiking preferences, and any specific concerns, so I can provide a precise plan, including real-time weather, trail conditions, tailored gear list, and safety tips.
+
+### Спостереження
+
+## Підсумкове порівняння
+
+| Критерій | V1 | V2 | V3 |
+|---|---|---|---|
+| Персоналізація | Дає загальні поради, не з’ясовує досвід чи доступний час. | Наприкінці пропонує персоналізацію, але початкова відповідь залишається загальною. | Одразу запитує про досвід, фізичну підготовку та бажаний формат походу. |
+| Практичність | Називає маршрути й базове спорядження. | Деталізує маршрути, складність, спорядження та підготовку. | Дає план підготовки, варіанти маршрутів, список спорядження й альтернативи на випадок поганих умов. |
+| Безпека | Загальні поради: повідомити близьких, мати навігацію, перевірити прогноз. | Додає поради щодо води, спорядження та дозволів; рекомендації залишаються загальними. | Детальніші поради щодо зв’язку, заряду телефону, слизьких ділянок, тварин і запасного плану; адаптація потребує відповідей користувача. |
+| Структура | Короткі тематичні абзаци. | Розгорнуті розділи зі списками. | Уточнювальні питання та п’ять нумерованих блоків планування. |
+| Обґрунтованість тверджень | Радить перевірити прогноз; наведені дані про маршрути окремо не перевірялися. | Називає конкретні товари Adventure Works без підключеного каталогу. | Обіцяє актуальні погодні й маршрутні дані без відповідних інтеграцій; сезон поїздки ще не уточнено. |
+| Запасні варіанти | Окремого запасного плану немає. | Окремого запасного плану немає. | Пропонує Discovery Park і Burke-Gilman Trail як альтернативи за несприятливих умов. |
+
+### Висновок
+
+У цьому сценарії V3 є найкращою основою для подальшого розвитку: вона починає зі збору даних для персоналізації, структурує підготовку та пропонує запасні варіанти. Повністю персоналізований план можна оцінити після відповідей користувача.
+
+V2 стала детальнішою, але містить непідтверджені назви товарів. V1 залишається стислою базовою версією. Для виконання обіцянок щодо актуальної погоди, стану маршрутів і каталогу потрібні відповідні джерела даних та інтеграції.
+
+Висновок ґрунтується на одному контрольному запитанні; для ширшого оцінювання потрібні додаткові сценарії.
