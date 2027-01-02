@@ -1,17 +1,22 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 from azure.identity import DefaultAzureCredential
 from azure.ai.projects import AIProjectClient
 from azure.ai.projects.models import PromptAgentDefinition
 
-# Load environment variables from .env file
+
 load_dotenv()
 
-# Read instructions from prompt file
-prompt_file = Path(__file__).parent / 'prompts' / 'v4_optimized_concise.txt'
-with open(prompt_file, 'r') as f:
-    instructions = f.read().strip()
+prompt_file = (
+    Path(__file__).parent
+    / "prompts"
+    / "v4_optimized_concise.txt"
+)
+
+with open(prompt_file, "r", encoding="utf-8") as file:
+    instructions = file.read().strip()
 
 project_client = AIProjectClient(
     endpoint=os.environ["AZURE_AI_PROJECT_ENDPOINT"],
@@ -21,19 +26,12 @@ project_client = AIProjectClient(
 agent = project_client.agents.create_version(
     agent_name=os.environ["AGENT_NAME"],
     definition=PromptAgentDefinition(
-        model={
-    "name": "gpt-5-nano",
-    "model": {
-      "format": "OpenAI",
-      "name": "gpt-5-nano",
-      "version": "2025-08-07"
-    },
-    "sku": {
-      "name": "GlobalStandard",
-      "capacity": 10
-    }
-  },  # Use Global Standard model
+        model="gpt-5-nano",
         instructions=instructions,
     ),
 )
-print(f"Agent created (id: {agent.id}, name: {agent.name}, version: {agent.version})")
+
+print(
+    f"Agent created (id: {agent.id}, "
+    f"name: {agent.name}, version: {agent.version})"
+)
