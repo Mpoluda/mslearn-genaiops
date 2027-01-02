@@ -1,0 +1,6 @@
+test_prompt,agent_response_excerpt,intent_resolution,relevance,groundedness,comments
+day-hike-gear,"For a summer day hike in moderate terrain",5,5,4,"Повний перелік спорядження; пропозиція брендів і локальних рекомендацій потребує джерел."
+overnight-camping,"A comprehensive preparation guide tailored for beginners",4,5,3,"Формат кемпінгу не уточнено; обсяг і вага спорядження узагальнені; обіцяє актуальні дані."
+three-day-backpacking,"The most critical safety considerations",5,5,3,"Основні ризики охоплено; порада щодо дров потребує перевірки правил; інтеграція актуальних даних не налаштована."
+trail-difficulty,"Assess trail appropriateness for your fitness level",4,5,2,"Корисна структура оцінювання; маршрути й числові межі складності не підтверджені джерелами."
+winter-hiking,"Extra gear and precautions for winter hiking",5,5,4,"Детальне порівняння сезонів; конкретні умови й місцеві вимоги потребують перевірки."
